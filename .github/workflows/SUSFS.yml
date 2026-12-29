@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
 
 env:
-  TZ: "Asia/Jakarta"
+  TZ: "Europe/Prague"
   KERNEL_DEFCONFIG: "blossom_defconfig"
   KERNEL_ARCH: "arm64"
   KBUILD_BUILD_USER: "xhad3z"
@@ -109,6 +109,7 @@ jobs:
 
       - name: Build kernel
         run: |
+          set -o pipefail
           START_TIME=$(date +%s)
           export PATH="/tmp/clang/bin:/tmp/gcc-aarch64/bin:/tmp/gcc-arm/bin:${PATH}"
 
