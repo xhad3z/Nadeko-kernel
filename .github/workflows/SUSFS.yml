@@ -1,5 +1,3 @@
-# MTK Kernel Build with NadekoSU + SUSFS Integration
-# Defconfig: blossom_defconfig
 
 name: Build Nadeko Kernel SUSFS With NadekoSU
 
@@ -10,10 +8,8 @@ env:
   TZ: "Asia/Jakarta"
   KERNEL_DEFCONFIG: "blossom_defconfig"
   KERNEL_ARCH: "arm64"
-  KBUILD_BUILD_USER: "Telegram"
-  KBUILD_BUILD_HOST: "dre698"
-  BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-  GROUP_CHAT_ID: ${{ secrets.TELEGRAM_GROUP_CHAT_ID }}
+  KBUILD_BUILD_USER: "xhad3z"
+  KBUILD_BUILD_HOST: "xhad3z"
 
 jobs:
   build_and_package:
@@ -33,7 +29,6 @@ jobs:
 
       - name: Configure git
         run: |
-          git config --global http.sslVerify false
           git config --global url."https://".insteadOf git://
 
       - name: Clone crdroid Clang
@@ -44,10 +39,10 @@ jobs:
       - name: Clone LineageOS GCC toolchains
         run: |
           echo "Cloning GCC ARM64..."
-          GIT_SSL_NO_VERIFY=1 git clone --depth=1 https://github.com/LineageOS/android_prebuilts_gcc_linux-x86_aarch64_aarch64-linux-android-4.9.git /tmp/gcc-aarch64
+          git clone --depth=1 https://github.com/LineageOS/android_prebuilts_gcc_linux-x86_aarch64_aarch64-linux-android-4.9.git /tmp/gcc-aarch64
 
           echo "Cloning GCC ARM32..."
-          GIT_SSL_NO_VERIFY=1 git clone --depth=1 https://github.com/LineageOS/android_prebuilts_gcc_linux-x86_arm_arm-linux-androideabi-4.9.git /tmp/gcc-arm
+          git clone --depth=1 https://github.com/LineageOS/android_prebuilts_gcc_linux-x86_arm_arm-linux-androideabi-4.9.git /tmp/gcc-arm
 
       - name: Verify toolchains
         run: |
@@ -272,28 +267,3 @@ jobs:
           name: build-log-${{ env.ARTIFACT_NAME }}
           path: build.log
           retention-days: 7
-
-      - name: Telegram notification
-        if: always()
-        run: |
-          COMPILER_VER=$(/tmp/clang/bin/clang --version | head -1 | sed -E 's/ *\([^)]*\)//g')
-          if [ "${{ job.status }}" == "success" ]; then
-            B_MIN=$((${{ env.B_TIME }} / 60))
-            B_SEC=$((${{ env.B_TIME }} % 60))
-            KERNEL_VER=$(cat out/include/config/kernel.release 2>/dev/null || echo "unknown")
-            CAPTION=$(printf "build succeeded in %sm, %ss\nmd5: \`%s\`\ncompiler: %s" "$B_MIN" "$B_SEC" "${{ env.Z_MD5 }}" "$COMPILER_VER")
-            for CHAT in "$GROUP_CHAT_ID"; do
-              curl -s -F chat_id="$CHAT" $( [ "$CHAT" = "$GROUP_CHAT_ID" ] && echo "-F message_thread_id=2" ) \
-                -F document=@${{ env.ARTIFACT_NAME }}.zip \
-                -F caption="$CAPTION" \
-                -F parse_mode=Markdown \
-                "https://api.telegram.org/bot${BOT_TOKEN}/sendDocument"
-            done
-          else
-            for CHAT in "$GROUP_CHAT_ID"; do
-              curl -s -F chat_id="$CHAT" $( [ "$CHAT" = "$GROUP_CHAT_ID" ] && echo "-F message_thread_id=2" ) \
-                -F document=@build.log \
-                -F caption="build failed. check log." \
-                "https://api.telegram.org/bot${BOT_TOKEN}/sendDocument"
-            done
-          fi
