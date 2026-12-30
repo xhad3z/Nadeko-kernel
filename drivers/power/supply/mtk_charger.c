@@ -883,6 +883,33 @@ static ssize_t BatteryNotify_store(struct device *dev,
 
 static DEVICE_ATTR_RW(BatteryNotify);
 
+static void mtk_charger_apply_charging(struct mtk_charger *pinfo, bool enable)
+{
+	pinfo->cmd_discharging = !enable;
+	g_charging_disabled = !enable;
+	if (pinfo->chg1_dev) {
+		charger_dev_enable(pinfo->chg1_dev, enable);
+		if (!enable) {
+			charger_dev_set_charging_current(pinfo->chg1_dev, 0);
+			charger_dev_set_input_current(pinfo->chg1_dev, 0);
+		}
+		charger_dev_do_event(pinfo->chg1_dev,
+				enable ? EVENT_RECHARGE : EVENT_DISCHARGE, 0);
+	}
+	_wake_up_charger(pinfo);
+}
+
+/* used by the "battery" power supply in mtk_battery.c */
+static struct mtk_charger *charging_ctl;
+
+int mtk_charger_set_charging_enabled(bool enable)
+{
+	if (!charging_ctl)
+		return -ENODEV;
+	mtk_charger_apply_charging(charging_ctl, enable);
+	return 0;
+}
+
 /* charging_enabled sysfs node */
 static ssize_t charging_enabled_show(struct device *dev,
 				struct device_attribute *attr, char *buf)
@@ -899,26 +926,8 @@ static ssize_t charging_enabled_store(struct device *dev,
 	struct mtk_charger *pinfo = dev->driver_data;
 	long temp;
 
-	if (kstrtol(buf, 10, &temp) == 0) {
-		if (temp == 0) {
-			pinfo->cmd_discharging = true;
-			g_charging_disabled = true;
-			if (pinfo->chg1_dev) {
-				charger_dev_enable(pinfo->chg1_dev, false);
-				charger_dev_set_charging_current(pinfo->chg1_dev, 0);
-				charger_dev_set_input_current(pinfo->chg1_dev, 0);
-				charger_dev_do_event(pinfo->chg1_dev, EVENT_DISCHARGE, 0);
-			}
-		} else {
-			pinfo->cmd_discharging = false;
-			g_charging_disabled = false;
-			if (pinfo->chg1_dev) {
-				charger_dev_enable(pinfo->chg1_dev, true);
-				charger_dev_do_event(pinfo->chg1_dev, EVENT_RECHARGE, 0);
-			}
-		}
-		_wake_up_charger(pinfo);
-	}
+	if (kstrtol(buf, 10, &temp) == 0)
+		mtk_charger_apply_charging(pinfo, temp != 0);
 	return size;
 }
 static DEVICE_ATTR(charging_enabled, 0664, charging_enabled_show, charging_enabled_store);
@@ -1760,6 +1769,7 @@ static int mtk_charger_setup_files(struct platform_device *pdev)
 	if (ret)
 		goto _out;
 
+	charging_ctl = info;
 	ret = device_create_file(&(pdev->dev), &dev_attr_charging_enabled);
 	if (ret)
 		goto _out;

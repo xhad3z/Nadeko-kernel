@@ -31,6 +31,7 @@
 #include "mtk_battery_table.h"
 
 extern bool g_charging_disabled;
+int mtk_charger_set_charging_enabled(bool enable);
 
 
 struct tag_bootmode {
@@ -250,6 +251,7 @@ static enum power_supply_property battery_props[] = {
 	POWER_SUPPLY_PROP_CAPACITY_LEVEL,
 	POWER_SUPPLY_PROP_TIME_TO_FULL_NOW,
 	POWER_SUPPLY_PROP_CHARGE_FULL_DESIGN,
+	POWER_SUPPLY_PROP_CHARGING_ENABLED,
 };
 
 static int battery_psy_get_property(struct power_supply *psy,
@@ -267,6 +269,9 @@ static int battery_psy_get_property(struct power_supply *psy,
 		bs_data->bat_capacity = gm->ui_soc;
 
 	switch (psp) {
+	case POWER_SUPPLY_PROP_CHARGING_ENABLED:
+		val->intval = !g_charging_disabled;
+		break;
 	case POWER_SUPPLY_PROP_STATUS:
 		if (g_charging_disabled)
 			val->intval = POWER_SUPPLY_STATUS_NOT_CHARGING;
@@ -478,6 +483,22 @@ static void mtk_battery_external_power_changed(struct power_supply *psy)
 	gm->chr_type = cur_chr_type;
 
 }
+static int battery_psy_set_property(struct power_supply *psy,
+	enum power_supply_property psp,
+	const union power_supply_propval *val)
+{
+	if (psp != POWER_SUPPLY_PROP_CHARGING_ENABLED)
+		return -EINVAL;
+
+	return mtk_charger_set_charging_enabled(!!val->intval);
+}
+
+static int battery_psy_property_is_writeable(struct power_supply *psy,
+	enum power_supply_property psp)
+{
+	return psp == POWER_SUPPLY_PROP_CHARGING_ENABLED;
+}
+
 void battery_service_data_init(struct mtk_battery *gm)
 {
 	struct battery_data *bs_data;
@@ -488,6 +509,9 @@ void battery_service_data_init(struct mtk_battery *gm)
 	bs_data->psd.properties = battery_props;
 	bs_data->psd.num_properties = ARRAY_SIZE(battery_props);
 	bs_data->psd.get_property = battery_psy_get_property;
+	bs_data->psd.set_property = battery_psy_set_property;
+	bs_data->psd.property_is_writeable =
+		battery_psy_property_is_writeable;
 	bs_data->psd.external_power_changed =
 		mtk_battery_external_power_changed;
 	bs_data->psy_cfg.drv_data = gm;
