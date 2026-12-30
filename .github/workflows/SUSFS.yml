@@ -133,6 +133,24 @@ jobs:
 
           echo "B_TIME=$(($(date +%s) - START_TIME))" >> $GITHUB_ENV
 
+      # NOVÉ: Uložení konfigurace kernelu
+      - name: Save kernel configuration
+        run: |
+          test -f out/.config
+          cp out/.config kernel-config.txt
+          grep -E 'CONFIG_(KSU|KPROBES|MODULES|ARM64|POWER_SUPPLY|HID|INPUT)' out/.config > kernel-config-summary.txt || true
+          echo "Kernel configuration saved."
+
+      # NOVÉ: Nahrání konfigurace jako artefaktu
+      - name: Upload kernel configuration
+        uses: actions/upload-artifact@v4
+        with:
+          name: kernel-config-${{ github.run_id }}
+          path: |
+            kernel-config.txt
+            kernel-config-summary.txt
+          retention-days: 30
+
       - name: Set artifact name
         run: |
           ARTIFACT_NAME="Nadeko-SUSFS-nsu${NSU_VER}-$(date +%y%m%d)-$(date +%H%M)-${GITHUB_SHA:0:9}"
