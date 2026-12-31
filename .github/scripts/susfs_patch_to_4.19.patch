@@ -5511,7 +5511,7 @@ diff --git a/kernel/sys.c b/kernel/sys.c
  			 current->comm, tmp.release);
  	}
 +#ifdef CONFIG_KSU_SUSFS_SPOOF_UNAME
-+	if (static_branch_likely(&susfs_is_uname_spoof_buffer_set))
++	if (static_branch_likely(&susfs_is_uname_spoof_buffer_set) && strcmp(tmp.release, "5.10.240"))
 +		susfs_spoof_uname(tmp.release, tmp.version, sizeof(tmp.release));
 +#endif
  	up_read(&uts_sem);
